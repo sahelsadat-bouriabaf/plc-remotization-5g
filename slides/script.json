@@ -1,0 +1,110 @@
+[
+ {
+  "title": "Title",
+  "time": "0:25",
+  "text": "Good morning, members of the committee, and thank you, Professor Verdone. My name is Sahelsadat Bouriabaf. My thesis asks a simple question. When we move PLC tasks to a remote server over 5G, how do we decide which tasks can go, and what happens when that decision turns out to be wrong?",
+  "sec": 25
+ },
+ {
+  "title": "Outline",
+  "time": "0:25",
+  "text": "I will start with the motivation and the research questions. Then I describe the testbed and the method. I present the results in three parts: the cost of 5G, the limits of a static decision, and a run-time monitor. I finish with the discussion and the conclusions.",
+  "sec": 25
+ },
+ {
+  "title": "Context and motivation",
+  "time": "1:00",
+  "text": "A PLC runs a scan cycle. It reads its inputs, executes the program and writes the outputs, every few milliseconds up to a few seconds, depending on the function. Today this logic can run as software on an edge server. That is attractive: it is easier to maintain, and one server can host many controllers. At the same time, machines such as mobile robots cannot be tied to a cable, so wireless, and in particular 5G, is a natural candidate. But a control task fails on its worst-case delay, not on its average delay. And some functions, like the emergency stop, must never depend on a wireless link. So the placement of each task has to be decided carefully.",
+  "sec": 60
+ },
+ {
+  "title": "Problem and research questions",
+  "time": "1:05",
+  "text": "The problem is to decide, for every task, whether it can run remotely without missing its deadline. This is hard for three reasons. The delay is a distribution, not a number, and the tail matters. The delay changes with the channel and with the load. And the deadlines of the tasks differ by orders of magnitude. My idea is to take the decision from measurements of the real link. This gives four research questions. First, how large and how variable is the delay? Second, which tasks can run remotely, and is a measurement at start-up enough? Third, what changes when several PLCs share the link? And fourth, can a run-time monitor limit the damage when the start-up decision is not enough?",
+  "sec": 65
+ },
+ {
+  "title": "Testbed",
+  "time": "1:15",
+  "text": "This is the testbed. I set up and configured the 5G network with OpenAirInterface: core network, base station and user equipment, with an emulated radio and a channel model. The user equipment creates a tunnel interface, and all traffic to the remote side is routed through it. I wrote the PLC software layer: a local PLC, a remote PLC and a RabbitMQ broker between them. In the experiments, five local PLCs share one tunnel, one broker and one remote PLC. Each request goes to a shared queue, and each PLC has its own answer queue. A channel controller replays the path loss of a moving robot. I limited its change to one dB per second, because faster steps caused link blackouts of twenty to forty seconds. Everything runs on one virtual machine with one clock, so I can measure one-way delays without synchronization.",
+  "sec": 75
+ },
+ {
+  "title": "Task model",
+  "time": "0:50",
+  "text": "The tasks come from a hypothetical bottling line, because I had no real plant data. There are five task types, from the emergency stop with a ten millisecond deadline up to a supervision task with eight hundred milliseconds. The five PLCs use scale factors from one half to eight, so in total there are twenty-five tasks with deadlines from five milliseconds to six point four seconds. The emergency stop is always local. I must say clearly that the scale factors were chosen after the first measurements, so the number of remote tasks is partly decided by the experimenter.",
+  "sec": 50
+ },
+ {
+  "title": "Calibration and classification",
+  "time": "1:00",
+  "text": "The method has two steps. At start-up, each PLC sends two hundred calibration requests per task, in its own slot of sixty seconds, and measures the round-trip time. Then each task is classified. If more than five percent of the requests are lost, the task is Class A, that is, local. Otherwise, if one point two times the ninety-ninth percentile fits inside the deadline, the task is Class B, that is, remote. So I use a high percentile and a twenty percent margin. The decision is fixed for the whole run, and that is why I call it static. The margin and the loss limit are design choices, and I did not tune them.",
+  "sec": 60
+ },
+ {
+  "title": "Experiments",
+  "time": "0:50",
+  "text": "This table shows the experiments I use. All of them use five PLCs, a calibration of two hundred requests per task, and a common run phase of sixty seconds. E6 is the baseline without 5G, three runs. E7 is the static classification on 5G, ten runs. F varies the number of PLCs. And E8 is the test of the monitor: in every run I cut the link for six seconds, twenty seconds after the start, with and without the monitor, two runs each. I used an artificial outage because natural stalls happen at unpredictable times.",
+  "sec": 50
+ },
+ {
+  "title": "Delay on the 5G link",
+  "time": "0:55",
+  "text": "First, the delay. On 5G the median round-trip time is between one hundred forty-five and five hundred thirty-five milliseconds. The ninety-ninth percentile is three to twenty times larger, usually between zero point seven and two point five seconds, and five point six seconds in the worst calibration. Most of the delay is the radio link: the uplink median is up to three hundred forty milliseconds, and the remote PLC needs less than two tenths of a millisecond. For comparison, without 5G the median is about two point six milliseconds. So the round trip is a heavy-tailed quantity, and the median is not a good basis for a decision.",
+  "sec": 55
+ },
+ {
+  "title": "The cost of 5G",
+  "time": "0:35",
+  "text": "This has a direct effect on the classification. Without 5G, nineteen or twenty of the twenty-five tasks are classified as remote, and the miss rate is zero point zero five percent. With 5G only three to six tasks qualify, and these are only the slow supervision and counting tasks. The PLCs with the shortest deadlines never qualify. So, as expected, the radio link is what limits remote execution in this testbed.",
+  "sec": 35
+ },
+ {
+  "title": "A passed calibration is not a guarantee",
+  "time": "0:55",
+  "text": "But even these tasks are not safe. I repeated the same configuration ten times without a monitor. Six runs were calm, with a mean miss rate of one point five percent. Four runs had more than five percent of missed deadlines, and the worst had twenty-eight point six percent. In these runs there was a short stall of the link during the run, which the calibration could not predict. A stall can also fall inside a calibration, and then it wrongly excludes tasks. With two, three and five PLCs I see the same behavior. So the start-up calibration is a necessary filter, but it is not a guarantee.",
+  "sec": 55
+ },
+ {
+  "title": "Run-time monitor",
+  "time": "0:55",
+  "text": "This is the reason for the monitor. It runs in the local PLC, separately for each remote task. A task goes to local execution after three consecutive misses, or after one point five seconds without any answer while requests are waiting. The second rule detects a stall quickly. While the task is local, the PLC sends one test request every three seconds, and when two test requests in a row are answered on time, the task goes back to remote execution. So the minimum return time is six seconds. Test requests are not counted in the miss rate. The parameters come from reasoning, not from tuning.",
+  "sec": 55
+ },
+ {
+  "title": "Monitor under an outage",
+  "time": "0:40",
+  "text": "Now the result of the outage experiment. Without the monitor, twenty-five and thirty percent of the requests missed their deadline, on average twenty-seven point five percent. With the monitor, zero and six point six percent, on average three point three percent. This is a reduction of eighty-eight percent. I want to be honest about the sample: there are only two runs for each setting. The effect is large, but I cannot give a precise size for it.",
+  "sec": 40
+ },
+ {
+  "title": "Cost and flapping",
+  "time": "1:00",
+  "text": "The monitor has a price. The affected tasks ran locally for thirty-two to fifty-six percent of their activations, which means nineteen to thirty-four seconds out of sixty, and the number of requests sent through 5G fell by half or more. The timeline also shows flapping. In run one the tasks returned to remote after about six seconds, went local again because the link stalled a second time, and were stable again only about thirty-one seconds after the first detection, although the cut lasted six seconds. A longer hold time or a back-off would reduce this, with more local execution as the price. In calm runs the monitor made no visible difference.",
+  "sec": 60
+ },
+ {
+  "title": "Answers to the research questions",
+  "time": "0:45",
+  "text": "Let me answer the research questions. One: the delay is high and heavy-tailed, and it comes from the radio link. Two: only three to six of twenty-five tasks qualify on 5G, and the start-up calibration filters but does not protect them. Three: with two, three and five PLCs I see no clear trend, because the stalls dominate, so this question is only partly answered. Four: yes, the monitor reduces the misses from twenty-seven point five to three point three percent under a six second outage, at the cost of local execution.",
+  "sec": 45
+ },
+ {
+  "title": "Limits and future work",
+  "time": "0:50",
+  "text": "The limits are clear. The radio is emulated and runs on one shared virtual machine, so some stalls may come from the emulation. The tasks and deadlines are assumed. The PLCs are Python programs, not a real-time runtime. The number of runs for the monitor is small, and the outage is artificial. For future work I would use a real soft PLC with a simulated plant, a real private 5G network, more repetitions with a systematic study of the monitor parameters, a scaling test at a fixed path loss, and continuous re-calibration.",
+  "sec": 50
+ },
+ {
+  "title": "Conclusions",
+  "time": "0:45",
+  "text": "To conclude. I built a testbed, a measurement-based classification of PLC tasks, and a run-time monitor. The main result is that a start-up calibration is a filter and not a guarantee: on this link four runs out of ten missed more than five percent of their deadlines. A simple monitor with a local fallback reduced the misses under a controlled outage from twenty-seven point five to three point three percent. The practical message is: classify tasks from measurements, then watch the link at run time and keep a local fallback.",
+  "sec": 45
+ },
+ {
+  "title": "Thank you",
+  "time": "0:10",
+  "text": "Thank you for your attention. I am happy to answer your questions.",
+  "sec": 10
+ }
+]
